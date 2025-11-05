@@ -1,0 +1,17 @@
+Django==4.2.11
+djangorestframework==3.15.2
+django-cors-headers==4.3.1
+psycopg2-binary==2.9.9
+gunicorn==21.2.0
+celery==5.4.0
+redis==5.0.4
+opencv-python-headless==4.10.0.84
+mediapipe==0.10.14
+numpy==1.26.4
+pandas==2.2.2
+Pillow==10.4.0
+fer==22.5.1
+python-dotenv==1.0.1
+deepface==0.0.93
+moviepy==1.0.3
+
