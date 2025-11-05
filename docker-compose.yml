@@ -1,0 +1,60 @@
+version: '3.9'
+
+services:
+  backend:
+    build: ./backend
+    container_name: video_backend
+    command: bash -c "py manage.py makemigrations interviews && python manage.py migrate && gunicorn ai_video.wsgi:application --bind 0.0.0.0:8000 --workers 3"
+    env_file:
+      - ./backend/.env
+    volumes:
+      - media_data:/app/media
+    ports:
+      - "8000:8000"
+    depends_on:
+      - db
+      - redis
+
+  celery:
+    build: ./backend
+    container_name: video_celery
+    command: celery -A ai_video worker -l info
+    env_file:
+      - ./backend/.env
+    volumes:
+      - media_data:/app/media
+    depends_on:
+      - backend
+      - redis
+
+  frontend:
+    build: ./frontend
+    container_name: video_frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+
+  db:
+    image: postgres:15-alpine
+    container_name: video_db
+    environment:
+      POSTGRES_DB: ai_video
+      POSTGRES_USER: ai_user
+      POSTGRES_PASSWORD: ai_password
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+
+  redis:
+    image: redis:7-alpine
+    container_name: video_redis
+    ports:
+      - "6379:6379"
+
+volumes:
+  pg_data:
+  media_data:
+
+
