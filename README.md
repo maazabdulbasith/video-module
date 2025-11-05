@@ -1,70 +1,55 @@
-# AI Interview Visual Analysis Module
+# Video Module - Interview Analyzer
 
-This project provides a visual-only interview analysis module inspired by Auralyze.ai. It evaluates visual signals (confidence, eye contact, expressions, posture, engagement) from a recorded video. Audio/text analysis is handled separately.
+## Quick Start (Windows PowerShell)
 
-## Stack
-- Backend: Django + Django REST Framework, Celery, PostgreSQL, Redis
-- ML: OpenCV, MediaPipe (FaceMesh, Pose), FER (for emotions)
-- Frontend: React (webcam recording via MediaRecorder API)
-- Orchestration: Docker + docker-compose
-
-## Architecture
+1. Backend
 ```
-video-module/
-├── backend/ (Django + DRF + Celery + ML)
-├── frontend/ (React)
-├── docker-compose.yml
-└── README.md
-```
-
-## Key Features
-- POST /api/interviews/: upload a recorded video (multipart)
-- Background Celery task runs visual analysis and stores results
-- GET /api/interviews/{id}/: retrieve status + JSON results
-- Media stored under /media/videos/
-
-## Quick Start
-1) Build and start
-```
-docker-compose up --build
+cd backend
+python -m venv .venv
+. .venv/Scripts/Activate.ps1
+pip install -r requirements.txt
+# Copy env template
+# If the `.env.example` file is not present, create `.env` with these keys:
+# DJANGO_SECRET_KEY=change-me
+# DJANGO_DEBUG=True
+# DJANGO_ALLOWED_HOSTS=*
+# DJANGO_DB_BACKEND=sqlite
+# CELERY_BROKER_URL=redis://localhost:6379/0
+# CELERY_RESULT_BACKEND=redis://localhost:6379/1
+# CELERY_TASK_ALWAYS_EAGER=False
+python manage.py migrate
+python manage.py runserver
 ```
 
-2) Access services
-- Backend API: http://localhost:8000
-- Frontend UI: http://localhost:3000
-
-3) Environment
-- Create `backend/.env` with the variables shown below (or ensure your deployment injects them):
+2. Redis + Celery worker (in new terminals)
 ```
-DJANGO_SECRET_KEY=dev-secret-key
-DJANGO_DEBUG=True
-DJANGO_ALLOWED_HOSTS=*
-POSTGRES_DB=ai_video
-POSTGRES_USER=ai_user
-POSTGRES_PASSWORD=ai_password
-POSTGRES_HOST=db
-POSTGRES_PORT=5432
-REDIS_URL=redis://redis:6379/0
-MEDIA_ROOT=/app/media
-MEDIA_URL=/media/
-CELERY_BROKER_URL=redis://redis:6379/0
-CELERY_RESULT_BACKEND=redis://redis:6379/1
+# Start Redis (use Docker Desktop on Windows or local install)
+# docker run -p 6379:6379 redis:7
+
+# Start Celery
+cd backend
+. .venv/Scripts/Activate.ps1
+celery -A ai_video worker -l info
 ```
 
-## Environment
-Backend uses `.env` file in `backend/` directory. A default one is provided in this repo. Update as needed.
-
-## Development Notes
-- Sampling rate ~3–5 fps with motion-based frame filtering (OpenCV)
-- MediaPipe FaceMesh + Pose for landmarks and simple gaze/posture heuristics
-- FER for emotion classification
-- Results persisted in `InterviewSession.result` (JSONField)
+3. Frontend (Vite)
+```
+cd frontend
+npm install
+npm run dev
+# Vite proxies /api to http://localhost:8000
+```
 
 ## API
-- POST `/api/interviews/` (multipart form with `video`): returns `{ id, status }`
-- GET `/api/interviews/{id}/`: returns `{ id, status, result, error_message }`
+- POST `/api/interviews/` form-data `video: <file.webm>` → `{ id, status }`
+- GET `/api/interviews/<id>/` → `{ id, status, result | error_message }`
 
-## License
-MIT
+## Media
+- Media root: `backend/media`
+- Videos stored under `media/videos/<id>/recording.webm|.mp4`
+
+## Notes
+- Celery eager mode toggled via `CELERY_TASK_ALWAYS_EAGER` (False for real async)
+- FER initialized with `mtcnn=False` to avoid TF dependency
 
 

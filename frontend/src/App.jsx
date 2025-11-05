@@ -3,7 +3,7 @@ import React, { useEffect, useRef, useState } from 'react'
 export default function App() {
   const videoRef = useRef(null)
   const mediaRecorderRef = useRef(null)
-  const [chunks, setChunks] = useState([])
+  const chunksRef = useRef([])
   const [isRecording, setIsRecording] = useState(false)
   const [sessionId, setSessionId] = useState(null)
   const [result, setResult] = useState(null)
@@ -14,31 +14,52 @@ export default function App() {
       const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true })
       videoRef.current.srcObject = stream
       videoRef.current.play()
-      const mediaRecorder = new MediaRecorder(stream, { mimeType: 'video/webm' })
+
+      const mimeTypes = [
+        'video/webm;codecs=vp9',
+        'video/webm;codecs=vp8',
+        'video/webm'
+      ]
+      const mimeType = mimeTypes.find(t => MediaRecorder.isTypeSupported(t)) || 'video/webm'
+      const mediaRecorder = new MediaRecorder(stream, { mimeType })
       mediaRecorderRef.current = mediaRecorder
+
       mediaRecorder.ondataavailable = (e) => {
-        if (e.data && e.data.size > 0) setChunks(prev => [...prev, e.data])
+        if (e.data && e.data.size > 0) chunksRef.current.push(e.data)
       }
+
       mediaRecorder.onstop = () => {
-        upload()
+        try {
+          const blob = new Blob(chunksRef.current, { type: 'video/webm' })
+          chunksRef.current = []
+          upload(blob)
+        } catch (err) {
+          setResult({ error_message: String(err) })
+        }
       }
     })()
   }, [])
 
   const startRecording = () => {
-    setChunks([])
-    mediaRecorderRef.current.start(250)
+    chunksRef.current = []
+    // Start without timeslice to avoid premature empty chunks
+    mediaRecorderRef.current.start()
     setIsRecording(true)
   }
 
   const stopRecording = () => {
-    mediaRecorderRef.current.stop()
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+      mediaRecorderRef.current.stop()
+    }
     setIsRecording(false)
   }
 
-  const upload = async () => {
+  const upload = async (blob) => {
     try {
-      const blob = new Blob(chunks, { type: 'video/webm' })
+      if (!blob || blob.size === 0) {
+        setResult({ error_message: 'Recording is empty. Please try again.' })
+        return
+      }
       const form = new FormData()
       form.append('video', blob, 'recording.webm')
       const res = await fetch('/api/interviews/', { method: 'POST', body: form })

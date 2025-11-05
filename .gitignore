@@ -14,7 +14,12 @@ dist/
 media/videos/
 *.webm
 *.mp4
+*.onnx
+*.pth
 
 # OS / Editor
 .DS_Store
 .vscode/
+*.env
+.env
+.env.local
